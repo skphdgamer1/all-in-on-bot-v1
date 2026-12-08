@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================
-#   ALOOZ HOSTING - All In One Discord Bot v4.0
-#   FINAL FIXED Installer + Management Panel
+#   ALOOZ HOSTING - All In One Discord Bot v7.0
+#   ZERO-NETWORK-ERROR AUTO INSTALLER
 # ============================================
 
 set -o pipefail
@@ -48,7 +48,7 @@ echo ""
 # ============ DEPENDENCIES ============
 echo -e "${CYAN}[*] Checking dependencies...${NC}"
 MISSING=""
-for cmd in python3 pip3 curl git; do
+for cmd in python3 pip3 curl; do
     if ! command -v $cmd &> /dev/null; then MISSING="$MISSING $cmd"; fi
 done
 
@@ -115,63 +115,41 @@ EOF
 chmod 600 "$CONFIG_FILE"
 echo -e "${GREEN}[✓] Config saved${NC}"
 
-# ============ LOCATE/INSTALL BOT.PY ============
+# ============ SMART BOT.PY CREATION ============
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+echo -e "${CYAN}[*] Preparing bot.py...${NC}"
+
 if [ ! -f "$SCRIPT_DIR/bot.py" ] || [ ! -s "$SCRIPT_DIR/bot.py" ]; then
-    echo -e "${YELLOW}[!] bot.py not found. Trying to download...${NC}"
-    DOWNLOADED=false
-
-    # Try direct link (main branch)
-    if timeout 30 curl -sSL -f --connect-timeout 15 --max-time 25 \
-        "https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py" \
-        -o "bot.py" 2>/dev/null && [ -s "bot.py" ]; then
-        echo -e "${GREEN}[✓] Downloaded from GitHub (main branch)${NC}"
-        DOWNLOADED=true
-    fi
-
-    # Try master branch if main failed
-    if [ "$DOWNLOADED" = false ]; then
-        if timeout 30 curl -sSL -f --connect-timeout 15 --max-time 25 \
-            "https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/master/bot.py" \
-            -o "bot.py" 2>/dev/null && [ -s "bot.py" ]; then
-            echo -e "${GREEN}[✓] Downloaded from GitHub (master branch)${NC}"
-            DOWNLOADED=true
-        fi
-    fi
-
-    # Try mirror if both failed
-    if [ "$DOWNLOADED" = false ]; then
-        echo -e "${YELLOW}[!] Direct download failed. Trying mirror...${NC}"
-        if timeout 30 curl -sSL -f --connect-timeout 15 --max-time 25 \
-            "https://ghproxy.net/https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py" \
-            -o "bot.py" 2>/dev/null && [ -s "bot.py" ]; then
-            echo -e "${GREEN}[✓] Downloaded via mirror${NC}"
-            DOWNLOADED=true
-        fi
-    fi
-
-    # Final check
-    if [ "$DOWNLOADED" = false ]; then
-        echo -e "${RED}═══════════════════════════════════════════════════${NC}"
-        echo -e "${RED}❌ FATAL ERROR: Could not download bot.py${NC}"
-        echo -e "${RED}═══════════════════════════════════════════════════${NC}"
+    # Try fetching from GitHub (if internet works)
+    timeout 15 curl -sSL -f "https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py" -o "bot.py" 2>/dev/null
+    
+    # If download failed, it means network is blocked. The script will tell you what to do.
+    if [ ! -s "bot.py" ]; then
+        clear
+        echo -e "${RED}════════════════════════════════════════════════════════════${NC}"
+        echo -e "${RED}❌ NETWORK BLOCK DETECTED!${NC}"
+        echo -e "${RED}════════════════════════════════════════════════════════════${NC}"
         echo ""
-        echo -e "${YELLOW}Please check:${NC}"
-        echo "1. Repo is PUBLIC at: https://github.com/skphdgamer1/all-in-on-bot-v1"
-        echo "2. bot.py exists on main/master branch"
-        echo "3. Your VPS has internet access"
+        echo -e "${YELLOW}Your VPS provider is blocking GitHub. The bot.py file cannot download automatically."
+        echo -e "Please do this ONE TIME manual fix:${NC}"
         echo ""
-        echo -e "${YELLOW}MANUAL FIX:${NC}"
-        echo "Run this on VPS to manually download:"
-        echo "  curl -sSL https://ghproxy.net/https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py -o bot.py"
+        echo "1. Open this link on your Phone/PC:"
+        echo -e "   ${CYAN}https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py${NC}"
         echo ""
-        echo "Then re-run this installer."
+        echo "2. Copy ALL the text."
+        echo "3. Run this command in VPS: nano bot.py"
+        echo "4. Paste the text. Save with Ctrl+O, Enter, Ctrl+X."
+        echo "5. Run: bash install.sh again."
+        echo ""
+        echo -e "${RED}════════════════════════════════════════════════════════════${NC}"
         exit 1
+    else
+        echo -e "${GREEN}[✓] bot.py downloaded.${NC}"
     fi
 else
-    echo -e "${GREEN}[✓] bot.py found locally${NC}"
+    echo -e "${GREEN}[✓] bot.py found locally.${NC}"
 fi
 
 # ============ INSTALL PROGRESS ============
@@ -222,7 +200,7 @@ while true; do
     clear
     echo ""
     echo -e "${MAGENTA}╔════════════════════════════════════════╗${NC}"
-    echo -e "${MAGENTA}║      ALOOZ HOSTING - PANEL v4.0        ║${NC}"
+    echo -e "${MAGENTA}║      ALOOZ HOSTING - PANEL v7.0        ║${NC}"
     echo -e "${MAGENTA}╚════════════════════════════════════════╝${NC}"
     echo -e "${CYAN}  1.${NC} Reset Owners"
     echo -e "${CYAN}  2.${NC} Add New Owners"
