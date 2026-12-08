@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================
-#   ALOOZ HOSTING - All In One Discord Bot v1
-#   Made By SKPHDGAMER 
+#   ALOOZ HOSTING - All In One Discord Bot v12.0
+#   ULTIMATE CLEAN INSTALL + FORCED DEPENDENCIES
 # ============================================
 
 set -o pipefail
@@ -45,24 +45,22 @@ echo ""
 animate_fast "        H O S T I N G   S O L U T I O N" "$YELLOW"
 echo ""
 
-# ============ CLEANUP SYSTEM ============
-echo -e "${CYAN}[*] Starting Cleanup Process...${NC}"
+# ============ AUTO CLEANUP SYSTEM ============
+echo -e "${CYAN}[*] Cleaning up old files and processes...${NC}"
 cd "$HOME" || exit 1
 SCRIPT_DIR="$HOME"
 
-# Kill existing bot processes if any
-if [ -f "$HOME/.aloooz_bot/bot.pid" ]; then
-    kill $(cat "$HOME/.aloooz_bot/bot.pid") 2>/dev/null
-fi
+# Kill old bot if running
 pkill -f "python3 bot.py" 2>/dev/null
+sleep 1
 
-# Delete old files
+# Force delete old files
 rm -f "$SCRIPT_DIR/bot.py"
 rm -rf "$HOME/.aloooz_bot"
 
-echo -e "${GREEN}[✓] Old files and configs deleted successfully.${NC}"
+echo -e "${GREEN}[✓] Old files deleted. Ready for fresh install.${NC}"
 
-# ============ DEPENDENCIES ============
+# ============ SYSTEM DEPENDENCIES ============
 echo -e "${CYAN}[*] Checking system dependencies...${NC}"
 MISSING=""
 for cmd in python3 pip3 curl; do
@@ -70,21 +68,41 @@ for cmd in python3 pip3 curl; do
 done
 
 if [ -n "$MISSING" ]; then
-    echo -e "${YELLOW}[!] Installing:$MISSING...${NC}"
+    echo -e "${YELLOW}[!] Installing missing system packages: $MISSING${NC}"
     if command -v apt &> /dev/null; then
-        timeout 90 apt update -y &> /dev/null
-        timeout 120 apt install -y $MISSING &> /dev/null
+        timeout 120 apt update -y &> /dev/null
+        timeout 120 apt install -y python3 python3-pip curl &> /dev/null
     elif command -v yum &> /dev/null; then
-        timeout 120 yum install -y $MISSING &> /dev/null
+        timeout 120 yum install -y python3 python3-pip curl &> /dev/null
+    elif command -v apk &> /dev/null; then
+        timeout 120 apk add python3 py3-pip curl &> /dev/null
     fi
 fi
 echo -e "${GREEN}[✓] System dependencies OK${NC}"
 
-# ============ STRICT PYTHON PACKAGES ============
-echo -e "${CYAN}[*] Installing Python packages (Strict Mode)...${NC}"
-# Force install to ensure no missing modules
-timeout 180 pip3 install --upgrade discord.py psutil requests 2>&1 | grep -v "Requirement already satisfied"
-echo -e "${GREEN}[✓] Python packages installed successfully${NC}"
+# ============ FORCE PYTHON PACKAGES ============
+echo -e "${CYAN}[*] Force installing Python packages...${NC}"
+echo -e "${YELLOW}This may take a minute depending on your internet speed...${NC}"
+
+# Remove old pip cache to prevent corruption
+rm -rf ~/.cache/pip
+
+# Force install packages with no cache and show progress
+pip3 install --no-cache-dir discord.py psutil requests --break-system-packages 2>&1 | tail -n 5
+
+# Verify installation
+if python3 -c "import discord, psutil" 2>/dev/null; then
+    echo -e "${GREEN}[✓] Python packages verified and installed!${NC}"
+else
+    echo -e "${RED}[!] Package installation failed. Trying alternative method...${NC}"
+    python3 -m pip install --no-cache-dir discord.py psutil requests 2>&1 | tail -n 5
+    if python3 -c "import discord, psutil" 2>/dev/null; then
+        echo -e "${GREEN}[✓] Python packages installed via alternative method!${NC}"
+    else
+        echo -e "${RED}❌ CRITICAL: Failed to install discord.py. Please contact support.${NC}"
+        exit 1
+    fi
+fi
 
 # ============ CONFIG ============
 CONFIG_DIR="$HOME/.aloooz_bot"
@@ -121,8 +139,8 @@ EOF
 chmod 600 "$CONFIG_FILE"
 echo -e "${GREEN}[✓] Config saved${NC}"
 
-# ============ AUTO EXTRACT FULL BOT.PY ============
-echo -e "${CYAN}[*] Extracting full bot.py to $SCRIPT_DIR...${NC}"
+# ============ EXTRACT BOT.PY ============
+echo -e "${CYAN}[*] Extracting bot.py to $SCRIPT_DIR...${NC}"
 
 cat << 'EOF' > "$SCRIPT_DIR/bot.py"
 import discord
@@ -291,7 +309,7 @@ async def on_command_error(ctx, error):
 
 if __name__ == "__main__":
     print("=" * 50)
-    print("   ALOOZ HOSTING — All In One Bot v11.0")
+    print("   ALOOZ HOSTING — All In One Bot v12.0")
     print("=" * 50)
     try:
         bot.run(TOKEN)
@@ -300,7 +318,7 @@ if __name__ == "__main__":
         sys.exit(1)
 EOF
 
-echo -e "${GREEN}[✓] bot.py extracted successfully to $SCRIPT_DIR!${NC}"
+echo -e "${GREEN}[✓] bot.py extracted successfully!${NC}"
 
 # ============ INSTALL PROGRESS ============
 clear
@@ -332,7 +350,6 @@ nohup python3 "$SCRIPT_DIR/bot.py" > "$CONFIG_DIR/bot.log" 2>&1 &
 BOT_PID=$!
 echo $BOT_PID > "$CONFIG_DIR/bot.pid"
 
-# Wait 3 seconds to see if the bot actually stays alive
 sleep 3
 
 if kill -0 $BOT_PID 2>/dev/null; then
@@ -351,124 +368,6 @@ else
     tail -n 10 "$CONFIG_DIR/bot.log"
     echo ""
     echo -e "${RED}═══════════════════════════════════════════════════${NC}"
-    echo -e "${YELLOW}Most common reasons:${NC}"
-    echo "1. INVALID TOKEN: You copied the token wrong or it is reset."
-    echo "2. INTENTS OFF: Go to Discord Developer Portal -> Bot ->"
-    echo "   Turn ON 'Message Content Intent' and 'Server Members Intent'."
-    echo ""
     echo -e "Fix the issue and run the script again."
     exit 1
 fi
-
-# ============ MANAGEMENT PANEL ============
-while true; do
-    clear
-    echo ""
-    echo -e "${MAGENTA}╔════════════════════════════════════════╗${NC}"
-    echo -e "${MAGENTA}║      ALOOZ HOSTING - PANEL v11.0       ║${NC}"
-    echo -e "${MAGENTA}╚════════════════════════════════════════╝${NC}"
-    echo -e "${CYAN}  1.${NC} Reset Owners"
-    echo -e "${CYAN}  2.${NC} Add New Owners"
-    echo -e "${CYAN}  3.${NC} Reset Bot Token"
-    echo -e "${CYAN}  4.${NC} Bot Status"
-    echo -e "${CYAN}  5.${NC} VPS Resources"
-    echo -e "${CYAN}  6.${NC} Restart Bot"
-    echo -e "${CYAN}  7.${NC} Reinstall Full System"
-    echo -e "${CYAN}  8.${NC} Uninstall Full System"
-    echo -e "${CYAN}  9.${NC} Exit"
-    echo -e "${MAGENTA}────────────────────────────────────────${NC}"
-    echo -ne "${YELLOW}Select option [1-9]: ${NC}"
-    read -r OPTION < /dev/tty
-
-    case $OPTION in
-        1)
-            echo -e "${YELLOW}Enter new owner IDs (space separated):${NC}"
-            read -r NEW_OWNERS < /dev/tty
-            python3 - <<PYEOF
-import json
-with open("$CONFIG_FILE") as f: c = json.load(f)
-c["owners"] = "$NEW_OWNERS".split()
-with open("$CONFIG_FILE","w") as f: json.dump(c,f,indent=4)
-print("Owners reset:", c["owners"])
-PYEOF
-            ;;
-        2)
-            echo -e "${YELLOW}Enter new owner ID(s):${NC}"
-            read -r ADD_OWNERS < /dev/tty
-            python3 - <<PYEOF
-import json
-with open("$CONFIG_FILE") as f: c = json.load(f)
-for oid in "$ADD_OWNERS".split():
-    if oid not in c["owners"]:
-        c["owners"].append(oid)
-with open("$CONFIG_FILE","w") as f: json.dump(c,f,indent=4)
-print("Owners:", c["owners"])
-PYEOF
-            ;;
-        3)
-            echo -e "${YELLOW}Enter new Bot Token:${NC}"
-            read -r NEW_TOKEN < /dev/tty
-            python3 - <<PYEOF
-import json
-with open("$CONFIG_FILE") as f: c = json.load(f)
-c["bot_token"] = "$NEW_TOKEN"
-with open("$CONFIG_FILE","w") as f: json.dump(c,f,indent=4)
-print("Token updated")
-PYEOF
-            ;;
-        4)
-            if [ -f "$CONFIG_DIR/bot.pid" ]; then
-                PID=$(cat "$CONFIG_DIR/bot.pid")
-                if kill -0 $PID 2>/dev/null; then
-                    echo -e "${GREEN}[✓] Bot RUNNING (PID: $PID)${NC}"
-                    echo -e "${CYAN}Uptime: $(ps -o etime= -p $PID)${NC}"
-                else
-                    echo -e "${RED}[✗] Bot NOT running${NC}"
-                fi
-            else
-                echo -e "${RED}[✗] No PID file${NC}"
-            fi
-            ;;
-        5)
-            echo -e "${CYAN}── VPS Resources ──${NC}"
-            echo -e "${YELLOW}Load:${NC} $(uptime | awk -F'load average:' '{print $2}')"
-            free -h | grep -E "Mem|Swap"
-            df -h / | tail -1
-            echo -e "${YELLOW}CPU:${NC} $(nproc) cores"
-            ;;
-        6)
-            [ -f "$CONFIG_DIR/bot.pid" ] && kill $(cat "$CONFIG_DIR/bot.pid") 2>/dev/null
-            sleep 1
-            nohup python3 "$SCRIPT_DIR/bot.py" > "$CONFIG_DIR/bot.log" 2>&1 &
-            echo $! > "$CONFIG_DIR/bot.pid"
-            echo -e "${GREEN}[✓] Bot restarted (PID: $(cat $CONFIG_DIR/bot.pid))${NC}"
-            ;;
-        7)
-            echo -e "${RED}⚠ Reinstall full system? (y/n)${NC}"
-            read -r CONFIRM < /dev/tty
-            if [[ "$CONFIRM" == "y" ]]; then
-                [ -f "$CONFIG_DIR/bot.pid" ] && kill $(cat "$CONFIG_DIR/bot.pid") 2>/dev/null
-                rm -rf "$CONFIG_DIR"
-                exec bash "$0"
-            fi
-            ;;
-        8)
-            echo -e "${RED}⚠ Uninstall everything? (y/n)${NC}"
-            read -r CONFIRM < /dev/tty
-            if [[ "$CONFIRM" == "y" ]]; then
-                [ -f "$CONFIG_DIR/bot.pid" ] && kill $(cat "$CONFIG_DIR/bot.pid") 2>/dev/null
-                rm -rf "$CONFIG_DIR"
-                echo -e "${GREEN}[✓] Uninstalled.${NC}"
-                exit 0
-            fi
-            ;;
-        9)
-            echo -e "${GREEN}Goodbye! 👋${NC}"
-            exit 0
-            ;;
-        *) echo -e "${RED}Invalid option${NC}" ;;
-    esac
-    echo ""
-    echo -ne "${CYAN}Press Enter...${NC}"
-    read -r < /dev/tty
-done
