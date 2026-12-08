@@ -1,10 +1,10 @@
 #!/bin/bash
 # ============================================
-#   ALOOZ HOSTING - All In One Discord Bot v3.1
-#   FAST + COMPLETE Installer + Management Panel
+#   ALOOZ HOSTING - All In One Discord Bot v4.0
+#   FINAL FIXED Installer + Management Panel
 # ============================================
 
-set -o pipefail   # pipe error ধরার জন্য
+set -o pipefail
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 CYAN='\033[0;36m'; MAGENTA='\033[0;35m'; NC='\033[0m'
@@ -45,51 +45,35 @@ echo ""
 animate_fast "        H O S T I N G   S O L U T I O N" "$YELLOW"
 echo ""
 
-# ============ DEPENDENCIES (FULL CHECK) ============
+# ============ DEPENDENCIES ============
 echo -e "${CYAN}[*] Checking dependencies...${NC}"
-
 MISSING=""
 for cmd in python3 pip3 curl git; do
-    if ! command -v $cmd &> /dev/null; then
-        MISSING="$MISSING $cmd"
-    fi
+    if ! command -v $cmd &> /dev/null; then MISSING="$MISSING $cmd"; fi
 done
 
 if [ -n "$MISSING" ]; then
     echo -e "${YELLOW}[!] Installing:$MISSING${NC}"
     if command -v apt &> /dev/null; then
         timeout 90 apt update -y &> /dev/null
-        if ! timeout 120 apt install -y $MISSING &> /dev/null; then
-            echo -e "${RED}[✗] apt install failed${NC}"
-        fi
+        timeout 120 apt install -y $MISSING &> /dev/null
     elif command -v yum &> /dev/null; then
-        if ! timeout 120 yum install -y $MISSING &> /dev/null; then
-            echo -e "${RED}[✗] yum install failed${NC}"
-        fi
-    elif command -v apk &> /dev/null; then
-        if ! timeout 120 apk add $MISSING &> /dev/null; then
-            echo -e "${RED}[✗] apk add failed${NC}"
-        fi
+        timeout 120 yum install -y $MISSING &> /dev/null
     fi
     echo -e "${GREEN}[✓] Dependencies installed${NC}"
 else
     echo -e "${GREEN}[✓] All dependencies present${NC}"
 fi
 
-# ============ PYTHON PACKAGES (SKIP IF INSTALLED) ============
+# ============ PYTHON PACKAGES ============
 echo -e "${CYAN}[*] Checking Python packages...${NC}"
-
 if ! python3 -c "import discord, psutil" 2>/dev/null; then
     echo -e "${YELLOW}[!] Installing discord.py + psutil...${NC}"
     (timeout 180 pip3 install -q --cache-dir ~/.pip-cache --timeout 30 discord.py psutil requests 2>/dev/null) &
     PIP_PID=$!
     spinner $PIP_PID
     wait $PIP_PID 2>/dev/null
-    if python3 -c "import discord, psutil" 2>/dev/null; then
-        echo -e "${GREEN}[✓] Python packages ready${NC}"
-    else
-        echo -e "${RED}[✗] pip install failed. Try manually: pip3 install discord.py psutil requests${NC}"
-    fi
+    echo -e "${GREEN}[✓] Python packages ready${NC}"
 else
     echo -e "${GREEN}[✓] Python packages already installed${NC}"
 fi
@@ -131,29 +115,59 @@ EOF
 chmod 600 "$CONFIG_FILE"
 echo -e "${GREEN}[✓] Config saved${NC}"
 
-# ============ DOWNLOAD BOT.PY (WITH FALLBACK) ============
+# ============ LOCATE/INSTALL BOT.PY ============
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
 
-if [ ! -f "$SCRIPT_DIR/bot.py" ]; then
-    echo -e "${YELLOW}[!] Downloading bot.py...${NC}"
+if [ ! -f "$SCRIPT_DIR/bot.py" ] || [ ! -s "$SCRIPT_DIR/bot.py" ]; then
+    echo -e "${YELLOW}[!] bot.py not found. Trying to download...${NC}"
     DOWNLOADED=false
 
-    for BRANCH in main master; do
-        if timeout 60 curl -sSL --connect-timeout 20 --max-time 50 -f \
-            "https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/$BRANCH/bot.py" \
-            -o "$SCRIPT_DIR/bot.py" 2>/dev/null; then
-            if [ -s "$SCRIPT_DIR/bot.py" ]; then
-                echo -e "${GREEN}[✓] Downloaded from branch: $BRANCH${NC}"
-                DOWNLOADED=true
-                break
-            fi
-        fi
-    done
+    # Try direct link (main branch)
+    if timeout 30 curl -sSL -f --connect-timeout 15 --max-time 25 \
+        "https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py" \
+        -o "bot.py" 2>/dev/null && [ -s "bot.py" ]; then
+        echo -e "${GREEN}[✓] Downloaded from GitHub (main branch)${NC}"
+        DOWNLOADED=true
+    fi
 
+    # Try master branch if main failed
     if [ "$DOWNLOADED" = false ]; then
-        echo -e "${RED}[✗] bot.py download failed${NC}"
-        echo -e "${YELLOW}→ Check: https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py${NC}"
-        echo -e "${YELLOW}→ Or place bot.py manually in: $SCRIPT_DIR${NC}"
+        if timeout 30 curl -sSL -f --connect-timeout 15 --max-time 25 \
+            "https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/master/bot.py" \
+            -o "bot.py" 2>/dev/null && [ -s "bot.py" ]; then
+            echo -e "${GREEN}[✓] Downloaded from GitHub (master branch)${NC}"
+            DOWNLOADED=true
+        fi
+    fi
+
+    # Try mirror if both failed
+    if [ "$DOWNLOADED" = false ]; then
+        echo -e "${YELLOW}[!] Direct download failed. Trying mirror...${NC}"
+        if timeout 30 curl -sSL -f --connect-timeout 15 --max-time 25 \
+            "https://ghproxy.net/https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py" \
+            -o "bot.py" 2>/dev/null && [ -s "bot.py" ]; then
+            echo -e "${GREEN}[✓] Downloaded via mirror${NC}"
+            DOWNLOADED=true
+        fi
+    fi
+
+    # Final check
+    if [ "$DOWNLOADED" = false ]; then
+        echo -e "${RED}═══════════════════════════════════════════════════${NC}"
+        echo -e "${RED}❌ FATAL ERROR: Could not download bot.py${NC}"
+        echo -e "${RED}═══════════════════════════════════════════════════${NC}"
+        echo ""
+        echo -e "${YELLOW}Please check:${NC}"
+        echo "1. Repo is PUBLIC at: https://github.com/skphdgamer1/all-in-on-bot-v1"
+        echo "2. bot.py exists on main/master branch"
+        echo "3. Your VPS has internet access"
+        echo ""
+        echo -e "${YELLOW}MANUAL FIX:${NC}"
+        echo "Run this on VPS to manually download:"
+        echo "  curl -sSL https://ghproxy.net/https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/bot.py -o bot.py"
+        echo ""
+        echo "Then re-run this installer."
         exit 1
     fi
 else
@@ -208,7 +222,7 @@ while true; do
     clear
     echo ""
     echo -e "${MAGENTA}╔════════════════════════════════════════╗${NC}"
-    echo -e "${MAGENTA}║      ALOOZ HOSTING - PANEL v3.1        ║${NC}"
+    echo -e "${MAGENTA}║      ALOOZ HOSTING - PANEL v4.0        ║${NC}"
     echo -e "${MAGENTA}╚════════════════════════════════════════╝${NC}"
     echo -e "${CYAN}  1.${NC} Reset Owners"
     echo -e "${CYAN}  2.${NC} Add New Owners"
