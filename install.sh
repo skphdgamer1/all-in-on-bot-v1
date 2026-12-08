@@ -1,5 +1,5 @@
 #!/bin/bash
-# ===========================================
+# ============================================
 #   ALOOZ HOSTING - All In One Discord Bot v1
 #   Made By SKPHDGAMER 
 # ============================================
@@ -45,10 +45,22 @@ echo ""
 animate_fast "        H O S T I N G   S O L U T I O N" "$YELLOW"
 echo ""
 
-# ============ FORCE CORRECT DIRECTORY ============
-# It forces the script to run inside the user's home directory (e.g., /root)
+# ============ CLEANUP SYSTEM ============
+echo -e "${CYAN}[*] Starting Cleanup Process...${NC}"
 cd "$HOME" || exit 1
 SCRIPT_DIR="$HOME"
+
+# Kill existing bot processes if any
+if [ -f "$HOME/.aloooz_bot/bot.pid" ]; then
+    kill $(cat "$HOME/.aloooz_bot/bot.pid") 2>/dev/null
+fi
+pkill -f "python3 bot.py" 2>/dev/null
+
+# Delete old files
+rm -f "$SCRIPT_DIR/bot.py"
+rm -rf "$HOME/.aloooz_bot"
+
+echo -e "${GREEN}[✓] Old files and configs deleted successfully.${NC}"
 
 # ============ DEPENDENCIES ============
 echo -e "${CYAN}[*] Checking system dependencies...${NC}"
@@ -68,16 +80,11 @@ if [ -n "$MISSING" ]; then
 fi
 echo -e "${GREEN}[✓] System dependencies OK${NC}"
 
-# ============ PYTHON PACKAGES ============
-echo -e "${CYAN}[*] Checking Python packages...${NC}"
-if ! python3 -c "import discord, psutil" 2>/dev/null; then
-    echo -e "${YELLOW}[!] Installing required packages...${NC}"
-    (timeout 180 pip3 install -q --cache-dir ~/.pip-cache --timeout 30 discord.py psutil requests 2>/dev/null) &
-    PIP_PID=$!
-    spinner $PIP_PID
-    wait $PIP_PID 2>/dev/null
-fi
-echo -e "${GREEN}[✓] Python packages OK${NC}"
+# ============ STRICT PYTHON PACKAGES ============
+echo -e "${CYAN}[*] Installing Python packages (Strict Mode)...${NC}"
+# Force install to ensure no missing modules
+timeout 180 pip3 install --upgrade discord.py psutil requests 2>&1 | grep -v "Requirement already satisfied"
+echo -e "${GREEN}[✓] Python packages installed successfully${NC}"
 
 # ============ CONFIG ============
 CONFIG_DIR="$HOME/.aloooz_bot"
@@ -284,7 +291,7 @@ async def on_command_error(ctx, error):
 
 if __name__ == "__main__":
     print("=" * 50)
-    print("   ALOOZ HOSTING — All In One Bot v10.4")
+    print("   ALOOZ HOSTING — All In One Bot v11.0")
     print("=" * 50)
     try:
         bot.run(TOKEN)
@@ -319,7 +326,6 @@ do
 done
 
 # ============ START BOT & AUTO DETECT ERROR ============
-# Explicitly run it from the correct directory
 cd "$SCRIPT_DIR" || exit 1
 
 nohup python3 "$SCRIPT_DIR/bot.py" > "$CONFIG_DIR/bot.log" 2>&1 &
@@ -354,12 +360,12 @@ else
     exit 1
 fi
 
-# ============ MANAGEMENT PANEL (Only runs if bot started successfully) ============
+# ============ MANAGEMENT PANEL ============
 while true; do
     clear
     echo ""
     echo -e "${MAGENTA}╔════════════════════════════════════════╗${NC}"
-    echo -e "${MAGENTA}║      ALOOZ HOSTING - PANEL v10.4       ║${NC}"
+    echo -e "${MAGENTA}║      ALOOZ HOSTING - PANEL v11.0       ║${NC}"
     echo -e "${MAGENTA}╚════════════════════════════════════════╝${NC}"
     echo -e "${CYAN}  1.${NC} Reset Owners"
     echo -e "${CYAN}  2.${NC} Add New Owners"
