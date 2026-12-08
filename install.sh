@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================
-#   ALOOZ HOSTING - All In One Discord Bot v10.0
-#   ULTIMATE FULL EMBEDDED INSTALLER (No Errors)
+#   ALOOZ HOSTING - All In One Discord Bot v10.2
+#   FULLY EMBEDDED + AUTO-ERROR DETECTOR
 # ============================================
 
 set -o pipefail
@@ -115,7 +115,7 @@ cd "$SCRIPT_DIR"
 
 echo -e "${CYAN}[*] Extracting full bot.py from installer...${NC}"
 
-# পুরো ৮৬ কমান্ডের bot.py কোডটি এখানে লুকানো (Embedded) আছে
+# The entire 86-command bot.py is embedded here
 cat << 'EOF' > bot.py
 import discord
 from discord.ext import commands, tasks
@@ -288,7 +288,7 @@ async def on_command_error(ctx, error):
 # ================= RUN =================
 if __name__ == "__main__":
     print("=" * 50)
-    print("   ALOOZ HOSTING — All In One Bot v10.0")
+    print("   ALOOZ HOSTING — All In One Bot v10.2")
     print("=" * 50)
     try:
         bot.run(TOKEN)
@@ -322,12 +322,14 @@ do
     echo -e "${GREEN}[ DONE ]${NC}"
 done
 
-# ============ START BOT ============
+# ============ START BOT & AUTO DETECT ERROR ============
 cd "$SCRIPT_DIR"
 nohup python3 bot.py > "$CONFIG_DIR/bot.log" 2>&1 &
 BOT_PID=$!
 echo $BOT_PID > "$CONFIG_DIR/bot.pid"
-sleep 2
+
+# Wait 3 seconds to see if the bot survives
+sleep 3
 
 if kill -0 $BOT_PID 2>/dev/null; then
     echo ""
@@ -336,121 +338,19 @@ if kill -0 $BOT_PID 2>/dev/null; then
     echo -e "${GREEN}╚══════════════════════════════════╝${NC}"
     echo -e "${CYAN}Bot running with PID: $BOT_PID${NC}"
 else
-    echo -e "${RED}[!] Bot failed to start. Check: $CONFIG_DIR/bot.log${NC}"
-    tail -n 10 "$CONFIG_DIR/bot.log" 2>/dev/null
+    echo ""
+    echo -e "${RED}═══════════════════════════════════════════════════${NC}"
+    echo -e "${RED}❌ FATAL ERROR: BOT FAILED TO START!${NC}"
+    echo -e "${RED}═══════════════════════════════════════════════════${NC}"
+    echo -e "${YELLOW}Here is the exact error log from Python:${NC}"
+    echo ""
+    tail -n 10 "$CONFIG_DIR/bot.log"
+    echo ""
+    echo -e "${RED}═══════════════════════════════════════════════════${NC}"
+    echo -e "${YELLOW}Most common reasons:${NC}"
+    echo "1. Invalid Bot Token (Copy again from Discord Developer Portal)"
+    echo "2. Message Content Intent is OFF (Enable it in Developer Portal)"
+    echo ""
+    echo -e "Fix the issue and run the script again."
+    exit 1
 fi
-
-sleep 1
-
-# ============ MANAGEMENT PANEL ============
-while true; do
-    clear
-    echo ""
-    echo -e "${MAGENTA}╔════════════════════════════════════════╗${NC}"
-    echo -e "${MAGENTA}║      ALOOZ HOSTING - PANEL v10.0       ║${NC}"
-    echo -e "${MAGENTA}╚════════════════════════════════════════╝${NC}"
-    echo -e "${CYAN}  1.${NC} Reset Owners"
-    echo -e "${CYAN}  2.${NC} Add New Owners"
-    echo -e "${CYAN}  3.${NC} Reset Bot Token"
-    echo -e "${CYAN}  4.${NC} Bot Status"
-    echo -e "${CYAN}  5.${NC} VPS Resources"
-    echo -e "${CYAN}  6.${NC} Restart Bot"
-    echo -e "${CYAN}  7.${NC} Reinstall Full System"
-    echo -e "${CYAN}  8.${NC} Uninstall Full System"
-    echo -e "${CYAN}  9.${NC} Exit"
-    echo -e "${MAGENTA}────────────────────────────────────────${NC}"
-    echo -ne "${YELLOW}Select option [1-9]: ${NC}"
-    read -r OPTION < /dev/tty
-
-    case $OPTION in
-        1)
-            echo -e "${YELLOW}Enter new owner IDs (space separated):${NC}"
-            read -r NEW_OWNERS < /dev/tty
-            python3 - <<PYEOF
-import json
-with open("$CONFIG_FILE") as f: c = json.load(f)
-c["owners"] = "$NEW_OWNERS".split()
-with open("$CONFIG_FILE","w") as f: json.dump(c,f,indent=4)
-print("Owners reset:", c["owners"])
-PYEOF
-            ;;
-        2)
-            echo -e "${YELLOW}Enter new owner ID(s):${NC}"
-            read -r ADD_OWNERS < /dev/tty
-            python3 - <<PYEOF
-import json
-with open("$CONFIG_FILE") as f: c = json.load(f)
-for oid in "$ADD_OWNERS".split():
-    if oid not in c["owners"]:
-        c["owners"].append(oid)
-with open("$CONFIG_FILE","w") as f: json.dump(c,f,indent=4)
-print("Owners:", c["owners"])
-PYEOF
-            ;;
-        3)
-            echo -e "${YELLOW}Enter new Bot Token:${NC}"
-            read -r NEW_TOKEN < /dev/tty
-            python3 - <<PYEOF
-import json
-with open("$CONFIG_FILE") as f: c = json.load(f)
-c["bot_token"] = "$NEW_TOKEN"
-with open("$CONFIG_FILE","w") as f: json.dump(c,f,indent=4)
-print("Token updated")
-PYEOF
-            ;;
-        4)
-            if [ -f "$CONFIG_DIR/bot.pid" ]; then
-                PID=$(cat "$CONFIG_DIR/bot.pid")
-                if kill -0 $PID 2>/dev/null; then
-                    echo -e "${GREEN}[✓] Bot RUNNING (PID: $PID)${NC}"
-                    echo -e "${CYAN}Uptime: $(ps -o etime= -p $PID)${NC}"
-                else
-                    echo -e "${RED}[✗] Bot NOT running${NC}"
-                fi
-            else
-                echo -e "${RED}[✗] No PID file${NC}"
-            fi
-            ;;
-        5)
-            echo -e "${CYAN}── VPS Resources ──${NC}"
-            echo -e "${YELLOW}Load:${NC} $(uptime | awk -F'load average:' '{print $2}')"
-            free -h | grep -E "Mem|Swap"
-            df -h / | tail -1
-            echo -e "${YELLOW}CPU:${NC} $(nproc) cores"
-            ;;
-        6)
-            [ -f "$CONFIG_DIR/bot.pid" ] && kill $(cat "$CONFIG_DIR/bot.pid") 2>/dev/null
-            sleep 1
-            nohup python3 "$SCRIPT_DIR/bot.py" > "$CONFIG_DIR/bot.log" 2>&1 &
-            echo $! > "$CONFIG_DIR/bot.pid"
-            echo -e "${GREEN}[✓] Bot restarted (PID: $(cat $CONFIG_DIR/bot.pid))${NC}"
-            ;;
-        7)
-            echo -e "${RED}⚠ Reinstall full system? (y/n)${NC}"
-            read -r CONFIRM < /dev/tty
-            if [[ "$CONFIRM" == "y" ]]; then
-                [ -f "$CONFIG_DIR/bot.pid" ] && kill $(cat "$CONFIG_DIR/bot.pid") 2>/dev/null
-                rm -rf "$CONFIG_DIR"
-                exec bash "$0"
-            fi
-            ;;
-        8)
-            echo -e "${RED}⚠ Uninstall everything? (y/n)${NC}"
-            read -r CONFIRM < /dev/tty
-            if [[ "$CONFIRM" == "y" ]]; then
-                [ -f "$CONFIG_DIR/bot.pid" ] && kill $(cat "$CONFIG_DIR/bot.pid") 2>/dev/null
-                rm -rf "$CONFIG_DIR"
-                echo -e "${GREEN}[✓] Uninstalled.${NC}"
-                exit 0
-            fi
-            ;;
-        9)
-            echo -e "${GREEN}Goodbye! 👋${NC}"
-            exit 0
-            ;;
-        *) echo -e "${RED}Invalid option${NC}" ;;
-    esac
-    echo ""
-    echo -ne "${CYAN}Press Enter...${NC}"
-    read -r < /dev/tty
-done
