@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================
-#   ALOOZ HOSTING - All In One Discord Bot v10.2
-#   FULLY EMBEDDED + AUTO-ERROR DETECTOR
+#   ALOOZ HOSTING - All In One Discord Bot v10.3
+#   FULLY EMBEDDED + AUTO ONLINE CHECK
 # ============================================
 
 set -o pipefail
@@ -115,7 +115,7 @@ cd "$SCRIPT_DIR"
 
 echo -e "${CYAN}[*] Extracting full bot.py from installer...${NC}"
 
-# The entire 86-command bot.py is embedded here
+# Full bot.py embedded here
 cat << 'EOF' > bot.py
 import discord
 from discord.ext import commands, tasks
@@ -156,8 +156,7 @@ intents = discord.Intents.all()
 bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
 START_TIME = datetime.datetime.utcnow()
 
-def is_owner(uid):
-    return uid in OWNERS or uid == MAIN_OWNER
+def is_owner(uid): return uid in OWNERS or uid == MAIN_OWNER
 async def owner_check(ctx):
     if not is_owner(ctx.author.id):
         await ctx.send("❌ You are not an owner of this bot.")
@@ -166,7 +165,6 @@ async def owner_check(ctx):
 def embed(title, desc="", color=discord.Color.purple()):
     return discord.Embed(title=title, description=desc, color=color)
 
-# ================= EVENTS =================
 @bot.event
 async def on_ready():
     print(f"[✓] Logged in as {bot.user} (ID: {bot.user.id})")
@@ -218,7 +216,6 @@ async def on_message(message):
                 except: pass
     await bot.process_commands(message)
 
-# ================= COMMANDS =================
 @bot.hybrid_command(name="help", description="Show help menu")
 async def help_cmd(ctx):
     e = discord.Embed(title="🤖 ALOOZ HOSTING — All In One Bot", description="**86 Commands Ready!**\nUse `!` prefix or `/` slash.", color=discord.Color.purple())
@@ -275,7 +272,6 @@ async def say(ctx, *, msg):
     except: pass
     await ctx.send(msg)
 
-# ================= ERROR HANDLER =================
 @bot.event
 async def on_command_error(ctx, error):
     if isinstance(error, commands.MissingPermissions):
@@ -285,10 +281,9 @@ async def on_command_error(ctx, error):
     elif isinstance(error, commands.CommandNotFound):
         return
 
-# ================= RUN =================
 if __name__ == "__main__":
     print("=" * 50)
-    print("   ALOOZ HOSTING — All In One Bot v10.2")
+    print("   ALOOZ HOSTING — All In One Bot v10.3")
     print("=" * 50)
     try:
         bot.run(TOKEN)
@@ -328,7 +323,7 @@ nohup python3 bot.py > "$CONFIG_DIR/bot.log" 2>&1 &
 BOT_PID=$!
 echo $BOT_PID > "$CONFIG_DIR/bot.pid"
 
-# Wait 3 seconds to see if the bot survives
+# Wait 3 seconds to see if the bot is actually running and connected
 sleep 3
 
 if kill -0 $BOT_PID 2>/dev/null; then
@@ -340,16 +335,17 @@ if kill -0 $BOT_PID 2>/dev/null; then
 else
     echo ""
     echo -e "${RED}═══════════════════════════════════════════════════${NC}"
-    echo -e "${RED}❌ FATAL ERROR: BOT FAILED TO START!${NC}"
+    echo -e "${RED}❌ FATAL ERROR: BOT FAILED TO GO ONLINE!${NC}"
     echo -e "${RED}═══════════════════════════════════════════════════${NC}"
-    echo -e "${YELLOW}Here is the exact error log from Python:${NC}"
+    echo -e "${YELLOW}Here is the exact error log:${NC}"
     echo ""
     tail -n 10 "$CONFIG_DIR/bot.log"
     echo ""
     echo -e "${RED}═══════════════════════════════════════════════════${NC}"
     echo -e "${YELLOW}Most common reasons:${NC}"
-    echo "1. Invalid Bot Token (Copy again from Discord Developer Portal)"
-    echo "2. Message Content Intent is OFF (Enable it in Developer Portal)"
+    echo "1. INVALID TOKEN: You copied the token wrong or it is reset."
+    echo "2. INTENTS OFF: Go to Discord Developer Portal -> Bot ->"
+    echo "   Turn ON 'Message Content Intent' and 'Server Members Intent'."
     echo ""
     echo -e "Fix the issue and run the script again."
     exit 1
