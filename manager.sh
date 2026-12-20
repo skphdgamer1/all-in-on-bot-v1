@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
+export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
+
 # Detect backend
-if command -v systemctl >/dev/null 2>&1; then
+if command -v systemctl >/dev/null 2>&1 && systemctl status >/dev/null 2>&1 && [ -f /etc/systemd/system/ihrz.service ]; then
   BACKEND="systemd"
 elif command -v pm2 >/dev/null 2>&1; then
   BACKEND="pm2"
@@ -11,8 +13,12 @@ fi
 
 restart_bot() {
   case $BACKEND in
-    systemd) systemctl restart ihrz ;;
-    pm2) pm2 restart ihrz ;;
+    systemd)
+      systemctl restart ihrz
+      ;;
+    pm2)
+      pm2 restart ihrz 2>/dev/null || pm2 start "$(which bun)" --name ihrz -- start
+      ;;
     nohup)
       if [ -f /opt/ihrz/bot.pid ]; then
         kill $(cat /opt/ihrz/bot.pid) 2>/dev/null || true
@@ -26,13 +32,19 @@ restart_bot() {
 
 status_bot() {
   case $BACKEND in
-    systemd) systemctl status ihrz --no-pager ;;
-    pm2) pm2 status ihrz ;;
+    systemd)
+      systemctl status ihrz --no-pager
+      ;;
+    pm2)
+      pm2 status ihrz
+      ;;
     nohup)
       if [ -f /opt/ihrz/bot.pid ] && kill -0 $(cat /opt/ihrz/bot.pid) 2>/dev/null; then
         echo "Bot is running (PID $(cat /opt/ihrz/bot.pid))"
+        echo "--- Last 10 log lines ---"
+        tail -n 10 /opt/ihrz/bot.log 2>/dev/null
       else
-        echo "Bot is not running."
+        echo "Bot is NOT running."
       fi
       ;;
   esac
@@ -57,10 +69,14 @@ while true; do
     1)
       read -p "New Token: " -s T; echo
       read -p "New Owner ID: " O
-      sed -i "s/token: \".*\"/token: \"$T\"/" /opt/ihrz/config.ts
-      sed -i "s/users: \[.*\]/users: [\"$O\"]/" /opt/ihrz/config.ts
-      restart_bot
-      echo "Updated and restarted."
+      if [ -f /opt/ihrz/config.ts ]; then
+        sed -i "s/token: \".*\"/token: \"$T\"/" /opt/ihrz/config.ts
+        sed -i "s/users: \[.*\]/users: [\"$O\"]/" /opt/ihrz/config.ts
+        restart_bot
+        echo "Updated and restarted."
+      else
+        echo "config.ts not found!"
+      fi
       ;;
     2)
       status_bot
@@ -79,11 +95,12 @@ while true; do
       if [[ "$C" == "y" ]]; then
         case $BACKEND in
           systemd) systemctl stop ihrz ;;
-          pm2) pm2 delete ihrz ;;
-          nohup) kill $(cat /opt/ihrz/bot.pid) 2>/dev/null || true ;;
+          pm2) pm2 delete ihrz 2>/dev/null || true ;;
+          nohup) [ -f /opt/ihrz/bot.pid ] && kill $(cat /opt/ihrz/bot.pid) 2>/dev/null || true ;;
         esac
         rm -rf /opt/ihrz /etc/systemd/system/ihrz.service
         bash <(curl -sL https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/install.sh)
+        exit 0
       fi
       ;;
     6)
@@ -93,12 +110,12 @@ while true; do
           systemd)
             systemctl stop ihrz
             systemctl disable ihrz
+            systemctl daemon-reload
             ;;
-          pm2) pm2 delete ihrz ;;
-          nohup) kill $(cat /opt/ihrz/bot.pid) 2>/dev/null || true ;;
+          pm2) pm2 delete ihrz 2>/dev/null || true ;;
+          nohup) [ -f /opt/ihrz/bot.pid ] && kill $(cat /opt/ihrz/bot.pid) 2>/dev/null || true ;;
         esac
         rm -rf /opt/ihrz /etc/systemd/system/ihrz.service
-        [ "$BACKEND" = "systemd" ] && systemctl daemon-reload
         echo "Uninstalled."
         exit 0
       fi

@@ -2,7 +2,7 @@
 set -e
 
 # ==========================================
-# ALOOZ HOSTING - Full Auto Installer
+# ALOOZ HOSTING - All-in-One Auto Installer
 # ==========================================
 
 clear
@@ -18,9 +18,12 @@ EOF
 echo -e "\033[0m"
 sleep 1
 
-# Interactive input
+# Interactive Input
 read -p "Discord Bot Token: " -s TOKEN; echo
 read -p "Owner ID: " OWNER_ID
+
+# Ensure PATH includes bun
+export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
 
 # Detect package manager
 if command -v apt >/dev/null; then PKG="apt"
@@ -29,32 +32,48 @@ elif command -v yum >/dev/null; then PKG="yum"
 elif command -v pacman >/dev/null; then PKG="pacman"
 else echo "Unsupported package manager"; exit 1; fi
 
-# Install dependencies
+# Install dependencies (Node.js & npm added for pm2 compatibility)
+echo "Installing system dependencies..."
 $PKG update -y 2>/dev/null || true
-$PKG install -y git curl ffmpeg unzip 2>/dev/null || true
+$PKG install -y git curl ffmpeg unzip nodejs npm 2>/dev/null || true
 
 # Install Bun
 if ! command -v bun >/dev/null 2>&1; then
   curl -fsSL https://bun.sh/install | bash
+  export PATH="$HOME/.bun/bin:$PATH"
 fi
-export PATH="$HOME/.bun/bin:$PATH"
-source ~/.bashrc 2>/dev/null || true
 
-# Ensure node symlink for pm2
-if [ ! -e /usr/local/bin/node ]; then
-  ln -s "$(which bun)" /usr/local/bin/node 2>/dev/null || true
+# Force symlink node -> bun (and backup real node if needed, or use real node)
+if [ -x "$(command -v node)" ]; then
+  echo "Node.js is available: $(node -v)"
+else
+  echo "Creating symlink node -> bun..."
+  mkdir -p /usr/local/bin
+  ln -sf "$(which bun)" /usr/local/bin/node
+fi
+
+# Ensure npm/pm2 works
+if command -v npm >/dev/null 2>&1; then
+  if ! command -v pm2 >/dev/null 2>&1; then
+    npm install -g pm2 2>/dev/null || bun add -g pm2 2>/dev/null || true
+  fi
 fi
 
 # Clone iHorizon
 if [ -d /opt/ihrz ]; then
-  echo "Existing /opt/ihrz found, skipping clone."
+  echo "Existing /opt/ihrz found, pulling latest or skipping clone..."
+  cd /opt/ihrz
+  git pull 2>/dev/null || true
 else
   git clone https://gitlab.com/ihrz/ihrz.git /opt/ihrz
+  cd /opt/ihrz
 fi
-cd /opt/ihrz
-bun install || true
 
-# Write config
+# Install packages with Bun
+echo "Installing bot dependencies..."
+bun install
+
+# Write Configuration
 cat > /opt/ihrz/config.ts <<EOF
 export default {
   discord: {
@@ -74,9 +93,9 @@ export default {
 EOF
 chmod 600 /opt/ihrz/config.ts
 
-# Start bot
-if command -v systemctl >/dev/null 2>&1; then
-  echo "systemd detected, using systemd..."
+# Start Bot
+if command -v systemctl >/dev/null 2>&1 && systemctl status >/dev/null 2>&1; then
+  echo "systemd detected, configuring service..."
   cat > /etc/systemd/system/ihrz.service <<EOF
 [Unit]
 Description=iHorizon Discord Bot
@@ -95,27 +114,23 @@ EOF
   systemctl daemon-reload
   systemctl enable --now ihrz
 else
-  echo "systemd not found, using pm2..."
-  if ! command -v pm2 >/dev/null 2>&1; then
-    bun add -g pm2 2>/dev/null || true
-  fi
-
-  # Try pm2 first
+  echo "systemd not available, using pm2 / nohup..."
   if command -v pm2 >/dev/null 2>&1; then
     cd /opt/ihrz
     pm2 delete ihrz 2>/dev/null || true
-    pm2 start "$(which bun)" --name ihrz -- start || true
+    pm2 start "$(which bun)" --name ihrz -- start
     pm2 save || true
   else
-    # Fallback: nohup background
-    echo "pm2 unavailable, using nohup..."
+    echo "pm2 unavailable, using nohup fallback..."
     cd /opt/ihrz
+    if [ -f bot.pid ]; then kill $(cat bot.pid) 2>/dev/null || true; fi
     nohup "$(which bun)" start > /opt/ihrz/bot.log 2>&1 &
     echo $! > /opt/ihrz/bot.pid
+    echo "Bot started with PID $(cat /opt/ihrz/bot.pid). Logs: /opt/ihrz/bot.log"
   fi
 fi
 
-echo "Bot is starting..."
+echo "Bot installation and startup complete."
 
-# Launch manager
+# Launch Management Panel
 bash <(curl -sL https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/manager.sh)
