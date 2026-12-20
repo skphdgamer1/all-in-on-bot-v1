@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 
+# Detect backend
+if command -v systemctl >/dev/null 2>&1; then
+  BACKEND="systemd"
+else
+  BACKEND="pm2"
+fi
+
 while true; do
   echo ""
   echo "=============================="
@@ -21,11 +28,19 @@ while true; do
       read -p "New Owner ID: " O
       sed -i "s/token: \".*\"/token: \"$T\"/" /opt/ihrz/config.ts
       sed -i "s/users: \[.*\]/users: [\"$O\"]/" /opt/ihrz/config.ts
-      systemctl restart ihrz
+      if [ "$BACKEND" = "systemd" ]; then
+        systemctl restart ihrz
+      else
+        pm2 restart ihrz
+      fi
       echo "Updated and restarted."
       ;;
     2)
-      systemctl status ihrz --no-pager
+      if [ "$BACKEND" = "systemd" ]; then
+        systemctl status ihrz --no-pager
+      else
+        pm2 status ihrz
+      fi
       ;;
     3)
       echo "--- Memory ---"; free -h
@@ -33,13 +48,21 @@ while true; do
       echo "--- Uptime ---"; uptime
       ;;
     4)
-      systemctl restart ihrz
+      if [ "$BACKEND" = "systemd" ]; then
+        systemctl restart ihrz
+      else
+        pm2 restart ihrz
+      fi
       echo "Restarted."
       ;;
     5)
       read -p "Confirm reinstall? (y/n): " C
       if [[ "$C" == "y" ]]; then
-        systemctl stop ihrz
+        if [ "$BACKEND" = "systemd" ]; then
+          systemctl stop ihrz
+        else
+          pm2 delete ihrz
+        fi
         rm -rf /opt/ihrz /etc/systemd/system/ihrz.service
         bash <(curl -sL https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/install.sh)
       fi
@@ -47,10 +70,14 @@ while true; do
     6)
       read -p "Confirm uninstall? (y/n): " C
       if [[ "$C" == "y" ]]; then
-        systemctl stop ihrz
-        systemctl disable ihrz
+        if [ "$BACKEND" = "systemd" ]; then
+          systemctl stop ihrz
+          systemctl disable ihrz
+        else
+          pm2 delete ihrz
+        fi
         rm -rf /opt/ihrz /etc/systemd/system/ihrz.service
-        systemctl daemon-reload
+        [ "$BACKEND" = "systemd" ] && systemctl daemon-reload
         echo "Uninstalled."
         exit 0
       fi

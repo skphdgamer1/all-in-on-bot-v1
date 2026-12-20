@@ -26,16 +26,20 @@ elif command -v yum >/dev/null; then PKG="yum"
 elif command -v pacman >/dev/null; then PKG="pacman"
 else echo "Unsupported package manager"; exit 1; fi
 
-# Install dependencies
+# Install dependencies (unzip added)
 $PKG update -y 2>/dev/null || true
-$PKG install -y git curl ffmpeg 2>/dev/null || true
+$PKG install -y git curl ffmpeg unzip 2>/dev/null || true
 
 # Install Bun (iHorizon runtime)
 curl -fsSL https://bun.sh/install | bash
 source ~/.bashrc
 
 # Clone iHorizon
-git clone https://gitlab.com/ihrz/ihrz.git /opt/ihrz
+if [ -d /opt/ihrz ]; then
+  echo "Existing /opt/ihrz found, skipping clone."
+else
+  git clone https://gitlab.com/ihrz/ihrz.git /opt/ihrz
+fi
 cd /opt/ihrz
 bun install
 
@@ -59,8 +63,10 @@ export default {
 EOF
 chmod 600 /opt/ihrz/config.ts
 
-# systemd hosting (universal, no Docker dependency)
-cat > /etc/systemd/system/ihrz.service <<EOF
+# Check if systemd is available
+if command -v systemctl >/dev/null 2>&1; then
+  echo "systemd detected, using systemd service..."
+  cat > /etc/systemd/system/ihrz.service <<EOF
 [Unit]
 Description=iHorizon Discord Bot
 After=network.target
@@ -75,11 +81,20 @@ RestartSec=10
 [Install]
 WantedBy=multi-user.target
 EOF
-
-systemctl daemon-reload
-systemctl enable --now ihrz
+  systemctl daemon-reload
+  systemctl enable --now ihrz
+else
+  echo "systemd not found, using pm2..."
+  if ! command -v pm2 >/dev/null 2>&1; then
+    bun install -g pm2
+  fi
+  cd /opt/ihrz
+  pm2 delete ihrz 2>/dev/null || true
+  pm2 start "$(which bun)" --name ihrz -- start
+  pm2 save
+fi
 
 echo "Bot is starting..."
 
-# Launch management panel (correct repo path)
+# Launch management panel
 bash <(curl -sL https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/manager.sh)
