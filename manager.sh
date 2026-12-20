@@ -3,9 +3,40 @@
 # Detect backend
 if command -v systemctl >/dev/null 2>&1; then
   BACKEND="systemd"
-else
+elif command -v pm2 >/dev/null 2>&1; then
   BACKEND="pm2"
+else
+  BACKEND="nohup"
 fi
+
+restart_bot() {
+  case $BACKEND in
+    systemd) systemctl restart ihrz ;;
+    pm2) pm2 restart ihrz ;;
+    nohup)
+      if [ -f /opt/ihrz/bot.pid ]; then
+        kill $(cat /opt/ihrz/bot.pid) 2>/dev/null || true
+      fi
+      cd /opt/ihrz
+      nohup "$(which bun)" start > /opt/ihrz/bot.log 2>&1 &
+      echo $! > /opt/ihrz/bot.pid
+      ;;
+  esac
+}
+
+status_bot() {
+  case $BACKEND in
+    systemd) systemctl status ihrz --no-pager ;;
+    pm2) pm2 status ihrz ;;
+    nohup)
+      if [ -f /opt/ihrz/bot.pid ] && kill -0 $(cat /opt/ihrz/bot.pid) 2>/dev/null; then
+        echo "Bot is running (PID $(cat /opt/ihrz/bot.pid))"
+      else
+        echo "Bot is not running."
+      fi
+      ;;
+  esac
+}
 
 while true; do
   echo ""
@@ -28,19 +59,11 @@ while true; do
       read -p "New Owner ID: " O
       sed -i "s/token: \".*\"/token: \"$T\"/" /opt/ihrz/config.ts
       sed -i "s/users: \[.*\]/users: [\"$O\"]/" /opt/ihrz/config.ts
-      if [ "$BACKEND" = "systemd" ]; then
-        systemctl restart ihrz
-      else
-        pm2 restart ihrz
-      fi
+      restart_bot
       echo "Updated and restarted."
       ;;
     2)
-      if [ "$BACKEND" = "systemd" ]; then
-        systemctl status ihrz --no-pager
-      else
-        pm2 status ihrz
-      fi
+      status_bot
       ;;
     3)
       echo "--- Memory ---"; free -h
@@ -48,21 +71,17 @@ while true; do
       echo "--- Uptime ---"; uptime
       ;;
     4)
-      if [ "$BACKEND" = "systemd" ]; then
-        systemctl restart ihrz
-      else
-        pm2 restart ihrz
-      fi
+      restart_bot
       echo "Restarted."
       ;;
     5)
       read -p "Confirm reinstall? (y/n): " C
       if [[ "$C" == "y" ]]; then
-        if [ "$BACKEND" = "systemd" ]; then
-          systemctl stop ihrz
-        else
-          pm2 delete ihrz
-        fi
+        case $BACKEND in
+          systemd) systemctl stop ihrz ;;
+          pm2) pm2 delete ihrz ;;
+          nohup) kill $(cat /opt/ihrz/bot.pid) 2>/dev/null || true ;;
+        esac
         rm -rf /opt/ihrz /etc/systemd/system/ihrz.service
         bash <(curl -sL https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/install.sh)
       fi
@@ -70,12 +89,14 @@ while true; do
     6)
       read -p "Confirm uninstall? (y/n): " C
       if [[ "$C" == "y" ]]; then
-        if [ "$BACKEND" = "systemd" ]; then
-          systemctl stop ihrz
-          systemctl disable ihrz
-        else
-          pm2 delete ihrz
-        fi
+        case $BACKEND in
+          systemd)
+            systemctl stop ihrz
+            systemctl disable ihrz
+            ;;
+          pm2) pm2 delete ihrz ;;
+          nohup) kill $(cat /opt/ihrz/bot.pid) 2>/dev/null || true ;;
+        esac
         rm -rf /opt/ihrz /etc/systemd/system/ihrz.service
         [ "$BACKEND" = "systemd" ] && systemctl daemon-reload
         echo "Uninstalled."

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -e
 
-# ALOOZ HOSTING large ASCII animation
+# ==========================================
+# ALOOZ HOSTING - Full Auto Installer
+# ==========================================
+
 clear
 echo -e "\033[1;36m"
 cat << "EOF"
@@ -19,20 +22,28 @@ sleep 1
 read -p "Discord Bot Token: " -s TOKEN; echo
 read -p "Owner ID: " OWNER_ID
 
-# Detect package manager (universal)
+# Detect package manager
 if command -v apt >/dev/null; then PKG="apt"
 elif command -v dnf >/dev/null; then PKG="dnf"
 elif command -v yum >/dev/null; then PKG="yum"
 elif command -v pacman >/dev/null; then PKG="pacman"
 else echo "Unsupported package manager"; exit 1; fi
 
-# Install dependencies (unzip added)
+# Install dependencies
 $PKG update -y 2>/dev/null || true
 $PKG install -y git curl ffmpeg unzip 2>/dev/null || true
 
-# Install Bun (iHorizon runtime)
-curl -fsSL https://bun.sh/install | bash
-source ~/.bashrc
+# Install Bun
+if ! command -v bun >/dev/null 2>&1; then
+  curl -fsSL https://bun.sh/install | bash
+fi
+export PATH="$HOME/.bun/bin:$PATH"
+source ~/.bashrc 2>/dev/null || true
+
+# Ensure node symlink for pm2
+if [ ! -e /usr/local/bin/node ]; then
+  ln -s "$(which bun)" /usr/local/bin/node 2>/dev/null || true
+fi
 
 # Clone iHorizon
 if [ -d /opt/ihrz ]; then
@@ -41,9 +52,9 @@ else
   git clone https://gitlab.com/ihrz/ihrz.git /opt/ihrz
 fi
 cd /opt/ihrz
-bun install
+bun install || true
 
-# Write configuration (correct iHorizon format)
+# Write config
 cat > /opt/ihrz/config.ts <<EOF
 export default {
   discord: {
@@ -63,9 +74,9 @@ export default {
 EOF
 chmod 600 /opt/ihrz/config.ts
 
-# Check if systemd is available
+# Start bot
 if command -v systemctl >/dev/null 2>&1; then
-  echo "systemd detected, using systemd service..."
+  echo "systemd detected, using systemd..."
   cat > /etc/systemd/system/ihrz.service <<EOF
 [Unit]
 Description=iHorizon Discord Bot
@@ -86,15 +97,25 @@ EOF
 else
   echo "systemd not found, using pm2..."
   if ! command -v pm2 >/dev/null 2>&1; then
-    bun install -g pm2
+    bun add -g pm2 2>/dev/null || true
   fi
-  cd /opt/ihrz
-  pm2 delete ihrz 2>/dev/null || true
-  pm2 start "$(which bun)" --name ihrz -- start
-  pm2 save
+
+  # Try pm2 first
+  if command -v pm2 >/dev/null 2>&1; then
+    cd /opt/ihrz
+    pm2 delete ihrz 2>/dev/null || true
+    pm2 start "$(which bun)" --name ihrz -- start || true
+    pm2 save || true
+  else
+    # Fallback: nohup background
+    echo "pm2 unavailable, using nohup..."
+    cd /opt/ihrz
+    nohup "$(which bun)" start > /opt/ihrz/bot.log 2>&1 &
+    echo $! > /opt/ihrz/bot.pid
+  fi
 fi
 
 echo "Bot is starting..."
 
-# Launch management panel
+# Launch manager
 bash <(curl -sL https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/manager.sh)
