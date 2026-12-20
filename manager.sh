@@ -20,7 +20,7 @@ while true; do
       read -p "New Token: " -s T; echo
       read -p "New Owner ID: " O
       sed -i "s/token: \".*\"/token: \"$T\"/" /opt/ihrz/config.ts
-      sed -i "s/ownerid1: \".*\"/ownerid1: \"$O\"/" /opt/ihrz/config.ts
+      sed -i "s/users: \[.*\]/users: [\"$O\"]/" /opt/ihrz/config.ts
       systemctl restart ihrz
       echo "Updated and restarted."
       ;;
@@ -41,7 +41,7 @@ while true; do
       if [[ "$C" == "y" ]]; then
         systemctl stop ihrz
         rm -rf /opt/ihrz /etc/systemd/system/ihrz.service
-        bash <(curl -sL https://raw.githubusercontent.com/YOUR_REPO/main/install.sh)
+        bash <(curl -sL https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/install.sh)
       fi
       ;;
     6)

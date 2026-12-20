@@ -5,6 +5,7 @@ set -e
 clear
 echo -e "\033[1;36m"
 cat << "EOF"
+
     ___    __    ____  ____  ________   __  __  ____  ____  _   __ ______
    /   |  / /   / __ \/ __ \/ ____/ /  / / / / / __ \/ __ \/ | / / ____/
   / /| | / /   / / / / / / / /   / /  / /_/ / / / / / /_/ /  |/ / / __
@@ -38,12 +39,21 @@ git clone https://gitlab.com/ihrz/ihrz.git /opt/ihrz
 cd /opt/ihrz
 bun install
 
-# Write configuration
+# Write configuration (correct iHorizon format)
 cat > /opt/ihrz/config.ts <<EOF
 export default {
   discord: {
     token: "$TOKEN",
-    owner: { ownerid1: "$OWNER_ID" }
+    phonePresence: true
+  },
+  owners: {
+    users: ["$OWNER_ID"]
+  },
+  core: {
+    devMode: false
+  },
+  database: {
+    method: "sqlite"
   }
 }
 EOF
@@ -71,5 +81,5 @@ systemctl enable --now ihrz
 
 echo "Bot is starting..."
 
-# Launch management panel
-bash <(curl -sL https://raw.githubusercontent.com/YOUR_REPO/main/manager.sh)
+# Launch management panel (correct repo path)
+bash <(curl -sL https://raw.githubusercontent.com/skphdgamer1/all-in-on-bot-v1/main/manager.sh)
