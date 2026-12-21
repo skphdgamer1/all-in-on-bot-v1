@@ -6,7 +6,7 @@
 #          alooz            (opens the management panel after install)
 # ============================================================================
 
-ALOOZ_REPO="${ALOOZ_REPO:-skphdplayz/alooz-all-in-one-bot}"
+ALOOZ_REPO="${ALOOZ_REPO:-skphdgamer1/all-in-on-bot-v1}"
 ALOOZ_BRANCH="${ALOOZ_BRANCH:-main}"
 RAW="https://raw.githubusercontent.com/${ALOOZ_REPO}/${ALOOZ_BRANCH}"
 APP="alooz-bot"
